@@ -10,10 +10,10 @@ trap 'rm -rf "$TMP"' EXIT
 echo "== 拉取上游 =="
 git clone --depth 1 https://github.com/trustybird/AvenCores-open-antigravity-patcher.git "$TMP/upstream" >/dev/null 2>&1
 UP="$(git -C "$TMP/upstream" rev-parse --short HEAD)"
-CUR="$(grep -oE '`[0-9a-f]{40}`' UPSTREAM.md | head -1 | tr -d '`' || true)"
+CUR="$(grep -oE '`[0-9a-f]{40}`' MAINTAINING.md | head -1 | tr -d '`' || true)"
 
 echo "上游最新 : $UP"
-echo "当前基准 : ${CUR:0:7}（见 UPSTREAM.md）"
+echo "当前基准 : ${CUR:0:7}（见 MAINTAINING.md）"
 echo
 
 echo "== vendor/patcher 与上游 source/patcher 的差异 =="
@@ -37,4 +37,4 @@ grep -n "MANAGER_GATE_ARM64\|MANAGER_GATE_X64\|CLI_GATE_X64\|CLI_GATE_ARM64\|^ID
   "$TMP/upstream/source/patcher"/*/patcher.py 2>/dev/null | sed 's|.*/source/||' | head -20
 
 echo
-echo "有差异时，按 UPSTREAM.md 的「同步步骤」处理。"
+echo "有差异时，按 MAINTAINING.md 的「同步步骤」处理。"

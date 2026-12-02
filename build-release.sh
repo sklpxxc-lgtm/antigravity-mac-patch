@@ -11,7 +11,8 @@ echo "== 打包 ${NAME} =="
 rm -rf dist
 mkdir -p "dist/$NAME"
 
-cp -R LICENSE NOTICE README.md CHANGELOG.md UPSTREAM.md VERSION \
+# 只把用户需要的文件放进 Release，维护者文件（tools/、MAINTAINING.md 等）不进包
+cp -R LICENSE NOTICE README.md VERSION \
       patch_antigravity.py fix-antigravity.command docs vendor "dist/$NAME/"
 
 # 清理可能的缓存

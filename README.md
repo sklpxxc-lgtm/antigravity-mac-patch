@@ -159,28 +159,7 @@ python3 patch_antigravity.py --version          # 版本 / version
 
 ---
 
-## 八、目录结构 / Layout
-
-```
-.
-├── fix-antigravity.command   # 双击入口 / double-click entry
-├── patch_antigravity.py      # 快速版：4 个补丁 / fast edition: 4 patches
-├── vendor/                   # 上游原版源码 / upstream source (GPL-3.0)
-│   ├── main.py
-│   ├── patcher/
-│   └── packaging/            # 内置依赖 / vendored dependency
-├── docs/                     # 额外文档 / extra docs
-├── tools/sync-upstream.sh    # 同步上游 / sync with upstream
-├── build-release.sh          # 打 Release 包 / build release
-├── UPSTREAM.md               # 上游版本记录 / upstream baseline
-├── CHANGELOG.md
-├── NOTICE                    # 三方归属 / attribution
-└── LICENSE                   # GPL-3.0
-```
-
----
-
-## 九、许可证与致谢 / License & credits
+## 八、许可证与致谢 / License & credits
 
 - 本项目 / This project: **GPL-3.0**（见 [LICENSE](LICENSE)）
 - 补丁逻辑来自 / Patch logic from [AvenCores/open-antigravity-patcher](https://github.com/trustybird/AvenCores-open-antigravity-patcher)（GPL-3.0），源码收录在 `vendor/` / source vendored in `vendor/`
@@ -188,10 +167,3 @@ python3 patch_antigravity.py --version          # 版本 / version
 - 内置依赖 / Vendored dependency [packaging](https://github.com/pypa/packaging)（Apache-2.0 OR BSD-2-Clause）
 
 完整归属见 [NOTICE](NOTICE)。 / Full attribution in [NOTICE](NOTICE).
-
----
-
-## 十、给开发者 / For developers
-
-- 上游更新了怎么同步 / Syncing with upstream: [UPSTREAM.md](UPSTREAM.md)
-- 发版 / Releasing: `./build-release.sh 1.0.0`，然后按 `CHANGELOG.md` 写 release notes / then write release notes from `CHANGELOG.md`

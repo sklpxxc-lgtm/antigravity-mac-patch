@@ -1,5 +1,12 @@
 # 更新日志
 
+## 1.0.2 — 2026-12-02
+
+### 文档
+- README 只保留用户内容，移除目录结构、上游同步、发版等维护者信息
+- 新增 `MAINTAINING.md`（维护者手册：上游同步 + 发版 + 回归清单）
+- Release 包不再包含 `tools/`、`build-release.sh`、`CHANGELOG.md`、`MAINTAINING.md`
+
 ## 1.0.1 — 2026-12-02
 
 ### 文档
