@@ -30,8 +30,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 2) QNIX-Dev/eligibility-antigravity-patcher
    https://github.com/QNIX-Dev/eligibility-antigravity-patcher
-   许可证: MIT
-   说明: 上游项目声明部分实现参考了它。本项目通过上游间接继承该致谢。
+   许可证: MIT（License 见 vendor/THIRD_PARTY_LICENSES/QNIX-LICENSE）
+   说明: 本项目内置了其 gopclntab 函数级扫描逻辑（vendor/qnix_manager.py），
+         用于 Antigravity 2.40+ 的版本适配；并保留了原 MIT 版权声明。
 
 3) pypa/packaging
    https://github.com/pypa/packaging

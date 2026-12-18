@@ -23,6 +23,7 @@
   * 补丁会先备份：main.js.bak / language_server.agybak / agy.agybak / extension.js.vscodebak
 """
 import os
+import plistlib
 import re
 import shutil
 import stat
@@ -30,6 +31,15 @@ import subprocess
 import sys
 import tempfile
 import time
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_VENDOR = os.path.join(_HERE, "vendor")
+if _VENDOR not in sys.path:
+    sys.path.insert(0, _VENDOR)
+try:
+    import qnix_manager as qnix
+except Exception:
+    qnix = None
 
 # --------------------------------------------------------------------------
 # 目标发现
@@ -195,18 +205,24 @@ def sign_bundle(app):
             main = c
             break
     ent = tempfile.mktemp(suffix=".plist")
-    xml = ""
+    ent_data = {}
     if main:
         r = subprocess.run(["/usr/bin/codesign", "-d", "--entitlements", ":-", main],
                            capture_output=True, text=True)
         xml = r.stdout or ""
-    if xml.lstrip().startswith("<?xml"):
-        with open(ent, "w") as f:
-            f.write(xml)
-        rc, out = run(["/usr/bin/codesign", "--force", "--sign", "-",
-                       "--entitlements", ent, app])
-    else:
-        rc, out = run(["/usr/bin/codesign", "--force", "--sign", "-", app])
+        if xml.lstrip().startswith("<?xml"):
+            try:
+                ent_data = plistlib.loads(xml.encode("utf-8"))
+                if not isinstance(ent_data, dict):
+                    ent_data = {}
+            except Exception:
+                ent_data = {}
+    # Electron 主程序 ad-hoc 重签后 Team ID 会消失，需要允许加载自带 Framework
+    ent_data["com.apple.security.cs.disable-library-validation"] = True
+    with open(ent, "wb") as f:
+        plistlib.dump(ent_data, f)
+    rc, out = run(["/usr/bin/codesign", "--force", "--sign", "-",
+                   "--entitlements", ent, app])
     try:
         os.remove(ent)
     except OSError:
@@ -292,20 +308,117 @@ MANAGER_GATES = [
      "fix": b"\xc6\x40\x08\x01\x90\x90", "offset": 0},
 ]
 
+_RENAME_PAIRS = [
+    (b"ineligible", b"inexigible"),
+    (b"license_required", b"licenxe_required"),
+    (b"licenseRequired", b"licenxeRequired"),
+]
 
-def manager_resolve(data):
+
+def app_version(app):
+    if not app:
+        return None
+    try:
+        with open(os.path.join(app, "Contents/Info.plist"), "rb") as f:
+            info = plistlib.load(f)
+        raw = str(info.get("CFBundleShortVersionString", ""))
+        parts = []
+        for x in raw.split("."):
+            m = re.match(r"\d+", x)
+            if not m:
+                break
+            parts.append(int(m.group(0)))
+        return tuple(parts) if parts else None
+    except Exception:
+        return None
+
+
+def _ver(parts):
+    return ".".join(str(x) for x in parts) if parts else "?"
+
+
+def _manager_gate_state(path):
+    """返回 (state, offset, fix, label)。
+    先试旧固定特征码（<=2.39 等），不命中则用 QNIX 的 gopclntab 函数级扫描（2.41.3 实测命中）。"""
+    data = read_bytes(path)
     for g in MANAGER_GATES:
         m = g["patched"].search(data)
         if m:
-            return "patched", [], g
+            return "patched", None, g["fix"], g["name"]
     for g in MANAGER_GATES:
         ms = list(g["sig"].finditer(data))
         if not ms:
             continue
         if len(ms) > 1:
             raise RuntimeError("特征码出现多次，拒绝猜测")
-        return "unpatched", [m.start() + g["offset"] for m in ms], g
+        return "unpatched", ms[0].start(), g["fix"], g["name"]
+    if qnix is not None:
+        ranges, arch = qnix.executable_info(path)
+        with qnix.mapped(path) as d:
+            st, off, spec = qnix.APP_GATE.resolve(d, ranges, arch)
+        return st, (off if st == "unpatched" else None), spec.fix, spec.desc
     raise RuntimeError("特征码未找到（gate signature not found）")
+
+
+def _rename_needed(ver, data):
+    if ver:
+        return ver >= (2, 40)
+    return (b"license_required" in data) or (b"licenseRequired" in data)
+
+
+def _rename_state(data):
+    states = []
+    for old, new in _RENAME_PAIRS:
+        o = data.count(old)
+        n = data.count(new)
+        if o == 0 and n == 0:
+            continue
+        if o == 0 and n > 0:
+            states.append("patched")
+        elif o > 0 and n == 0:
+            states.append("unpatched")
+        else:
+            states.append("partial")
+    if not states:
+        return "absent"
+    if all(s == "patched" for s in states):
+        return "patched"
+    if all(s == "unpatched" for s in states):
+        return "unpatched"
+    return "partial"
+
+
+def _rename_ok(state):
+    return state in ("patched", "absent")
+
+
+def _apply_renames(b):
+    counts = {}
+    for old, new in _RENAME_PAIRS:
+        c = b.count(old)
+        if c:
+            b = b.replace(old, new)
+        counts[old.decode()] = c
+    return b, counts
+
+
+def manager_status(path):
+    app = app_bundle_for(path)
+    ver = app_version(app)
+    try:
+        data = read_bytes(path)
+        st, off, fix, label = _manager_gate_state(path)
+    except Exception as e:
+        return "unsupported", str(e)
+    need = _rename_needed(ver, data)
+    rstate = _rename_state(data) if need else "n/a"
+    gate_done = st == "patched"
+    rename_done = (not need) or _rename_ok(rstate)
+    if gate_done and rename_done:
+        return "patched", label
+    if gate_done or (need and rstate == "patched"):
+        return "partial", label
+    return "unpatched", label
 
 
 def patch_manager(launch=True):
@@ -314,22 +427,38 @@ def patch_manager(launch=True):
         print("✗ 没找到 Antigravity.app")
         return 1
     print("  target :", path)
+    ver = app_version(app)
     data = read_bytes(path)
-    state, offs, gate = manager_resolve(data)
-    print("  state  :", state, "| gate:", gate["name"])
-    if state == "patched":
+    try:
+        st, off, fix, label = _manager_gate_state(path)
+    except Exception as e:
+        print("✗", e)
+        return 2
+    need_rename = _rename_needed(ver, data)
+    rstate = _rename_state(data) if need_rename else "n/a"
+    print("  state  :", st, "| gate:", label)
+    print("  version:", _ver(ver), "| rename:", rstate)
+    if st == "patched" and (not need_rename or _rename_ok(rstate)):
         print("  已是补丁状态，跳过")
         return 0
     quit_app("Antigravity")
     backup(path, ".agybak")
     b = bytearray(data)
-    for off in offs:
-        b[off:off + len(gate["fix"])] = gate["fix"]
+    if st == "unpatched":
+        b[off:off + len(fix)] = fix
+    if need_rename and not _rename_ok(rstate):
+        b, counts = _apply_renames(b)
+        print("  rename :", counts)
     atomic_write(path, bytes(b))
     sign_binary(path)
     sign_bundle(app)
-    state2, _, _ = manager_resolve(read_bytes(path))
-    ok = state2 == "patched"
+    try:
+        st2, _, _, _ = _manager_gate_state(path)
+        rstate2 = _rename_state(read_bytes(path)) if need_rename else "n/a"
+        ok = st2 == "patched" and ((not need_rename) or _rename_ok(rstate2))
+    except Exception as e:
+        print("  verify : ✗", e)
+        ok = False
     print("  verify :", "✓" if ok else "✗")
     if ok and launch:
         launch_app(app)
@@ -386,8 +515,9 @@ AGY_GATES = [
 ]
 
 
-def agy_resolve(data):
-    """返回 (state, [(offset, fix), ...])。任一子门命中即算；全部为 patched 才算已打。"""
+def agy_resolve(path):
+    """返回 (state, [(offset, fix), ...])。旧固定特征不命中时用 QNIX 的 gopclntab 扫描。"""
+    data = read_bytes(path)
     states, writes = [], []
     for g in AGY_GATES:
         hit_patched = list(g["patched"].finditer(data))
@@ -398,9 +528,14 @@ def agy_resolve(data):
         if hit:
             states.append("unpatched")
             writes += [(m.start() + g["offset"], g["fix"]) for m in hit]
-    if not states:
-        raise RuntimeError("agy 特征码未找到（版本不支持）")
-    return ("patched" if all(s == "patched" for s in states) else "unpatched"), writes
+    if states:
+        return ("patched" if all(s == "patched" for s in states) else "unpatched"), writes
+    if qnix is not None:
+        ranges, arch = qnix.executable_info(path)
+        with qnix.mapped(path) as d:
+            st, off, spec = qnix.CLI_GATE.resolve(d, ranges, arch)
+        return st, ([(off, spec.fix)] if st == "unpatched" else [])
+    raise RuntimeError("agy 特征码未找到（版本不支持）")
 
 
 def patch_agy():
@@ -410,7 +545,7 @@ def patch_agy():
         return 1
     print("  target :", path)
     data = read_bytes(path)
-    state, writes = agy_resolve(data)
+    state, writes = agy_resolve(path)
     print("  state  :", state, "| 需写入", len(writes), "处")
     if state == "patched":
         print("  已是补丁状态，跳过")
@@ -421,7 +556,7 @@ def patch_agy():
         b[off:off + len(fix)] = fix
     atomic_write(path, bytes(b))
     sign_binary(path)
-    state2, _ = agy_resolve(read_bytes(path))
+    state2, _ = agy_resolve(path)
     print("  verify :", "✓" if state2 == "patched" else "✗")
     return 0 if state2 == "patched" else 1
 
@@ -554,12 +689,9 @@ def show_check():
     rc_all = 0
     m, _ = find_manager_bin()
     if m:
-        try:
-            st, _, g = manager_resolve(read_bytes(m))
-            print("  2.0      : %-10s (%s)" % (st, g["name"]))
-            rc_all |= 0 if st == "patched" else 1
-        except Exception as e:
-            print("  2.0      : 异常", e)
+        st, label = manager_status(m)
+        print("  2.0      : %-10s (%s)" % (st, label))
+        rc_all |= 0 if st == "patched" else 1
     i, _ = find_ide_main_js()
     if i:
         st, _ = ide_state(i)
@@ -567,7 +699,7 @@ def show_check():
     a = find_agy_bin()
     if a:
         try:
-            st, w = agy_resolve(read_bytes(a))
+            st, w = agy_resolve(a)
             print("  CLI(agy) : %-10s (待写 %d 处)" % (st, len(w)))
         except Exception as e:
             print("  CLI(agy) : 异常", e)

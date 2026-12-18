@@ -17,6 +17,8 @@ A macOS tool that lets Google Antigravity skip its local region/eligibility chec
 | **Antigravity CLI (`agy`)** | Go 二进制里关闭 Eligibility Check / Disables the Eligibility Check in the Go binary | 终端里 `agy` 卡在资格校验 / `agy` stuck at the eligibility screen |
 | **VS Code 扩展 / Extension** | `extension.js` 注入 + `isChannelChanged=false` | 扩展反复重下二进制、补丁被覆盖 / Extension keeps re-downloading and overwriting the patched binary |
 
+**自动适配版本**：旧版本用固定机器码特征，2.40+ 自动切换到 `gopclntab` 函数级扫描并补字段重命名（2.41.x 已验证）。 / **Auto-detected**: legacy versions use fixed signatures; 2.40+ switches to `gopclntab` scanning plus field renames (verified on 2.41.x).
+
 只改 8 个字节或一段字符串，**文件长度不变**，全部可还原；用字节特征码定位，不依赖固定偏移。
 Only 8 bytes or one string are changed, the file size stays the same, and everything is reversible. Patches are located by byte signatures, not hard-coded offsets.
 
@@ -163,7 +165,7 @@ python3 patch_antigravity.py --version          # 版本 / version
 
 - 本项目 / This project: **GPL-3.0**（见 [LICENSE](LICENSE)）
 - 补丁逻辑来自 / Patch logic from [AvenCores/open-antigravity-patcher](https://github.com/trustybird/AvenCores-open-antigravity-patcher)（GPL-3.0），源码收录在 `vendor/` / source vendored in `vendor/`
-- 上游声明参考了 / Upstream credits [QNIX-Dev/eligibility-antigravity-patcher](https://github.com/QNIX-Dev/eligibility-antigravity-patcher)（MIT）
+- 上游声明参考了 / Upstream credits [QNIX-Dev/eligibility-antigravity-patcher](https://github.com/QNIX-Dev/eligibility-antigravity-patcher)（MIT，`vendor/qnix_manager.py` 直接内置其扫描逻辑）
 - 内置依赖 / Vendored dependency [packaging](https://github.com/pypa/packaging)（Apache-2.0 OR BSD-2-Clause）
 
 完整归属见 [NOTICE](NOTICE)。 / Full attribution in [NOTICE](NOTICE).

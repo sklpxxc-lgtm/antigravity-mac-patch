@@ -1,5 +1,19 @@
 # 更新日志
 
+## 1.1.0 — 2026-12-18
+
+### 适配 Antigravity 2.41.3
+- Antigravity 2.0：旧固定特征码不命中时，自动改用 QNIX 的 `gopclntab` 函数级扫描定位 `PersonalAuthValidator.Validate`
+- 2.40+ 自动追加字段重命名：`ineligible`→`inexigible`、`license_required`→`licenxe_required`、`licenseRequired`→`licenxeRequired`
+- macOS 重签名时自动补上 `com.apple.security.cs.disable-library-validation`
+- CLI (agy) 增加 QNIX `gopclntab` 扫描兜底
+- 内置 `vendor/qnix_manager.py`（MIT，QNIX-Dev/eligibility-antigravity-patcher），仅用于扫描/版本适配
+- 在 Antigravity 2.41.3 / macOS arm64 上实测通过（还原 → 打补丁 → 启动）
+
+### 说明
+- 快速版界面和命令保持不变，只更新内部识别与打补丁逻辑
+- 旧版本（≤2.39）仍走原来的固定特征码路径
+
 ## 1.0.2 — 2026-12-02
 
 ### 文档

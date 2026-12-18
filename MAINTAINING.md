@@ -112,3 +112,13 @@ git push && git push origin v1.0.2
 
 - 跟随上游大版本，后续小版本是自己的修订：`1.3.8.1` = 基于上游 v1.3.8 的第 1 次本地修订
 - 纯文档改动也建议 +0.0.1 并发版，保证 Release 里的 README 是最新的
+
+## 2.41.x 适配（2026-12-18）
+
+- 旧固定特征码只覆盖到 ~2.39；2.41.3 arm64 上 `language_server` 的 layout 变了
+- 新逻辑：
+  1. 先试旧的固定特征码（兼容老版本）
+  2. 不命中则用 `vendor/qnix_manager.py`（QNIX-Dev，MIT）的 `gopclntab` 扫描定位 `authclient.(*PersonalAuthValidator).Validate` 里的 `hasValidAuth` 闸门
+  3. 版本 >= 2.40 时自动追加等长字段重命名：`ineligible`→`inexigible`、`license_required`→`licenxe_required`、`licenseRequired`→`licenxeRequired`（来自 agy-unlock / confeden 的思路，等长替换、可逆）
+  4. macOS 重签名 `.app` 时自动加 `com.apple.security.cs.disable-library-validation`，否则 ad-hoc 重签后 Electron 加载自带 Framework 会被拒
+- 实测：Antigravity 2.41.3 arm64，`--restore` → `--check`（unpatched）→ `--target manager` → `--check`（patched）→ 启动成功
